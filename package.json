@@ -1,0 +1,13 @@
+{
+  "name": "influencer-scheduler-backend",
+  "version": "1.0.0",
+  "description": "Conflict-free influencer scheduling API using Graph Coloring + Backtracking",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "keywords": ["scheduler", "graph-coloring", "backtracking", "influencer"],
+  "author": "",
+  "license": "MIT"
+}

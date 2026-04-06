@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>InfluSync — Smart Posting Scheduler</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet"/>
+<style>
+  /* ── Variables ───────────────────────────────── */
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --card: #1a1a28;
+    --border: #2a2a40;
+    --accent: #7c3aed;
+    --accent2: #06b6d4;
+    --accent3: #f59e0b;
+    --success: #10b981;
+    --danger: #ef4444;
+    --text: #e8e8f0;
+    --muted: #6b6b8a;
+    --slot1: #7c3aed;
+    --slot2: #0891b2;
+    --slot3: #d97706;
+    --slot4: #059669;
+    --slot5: #dc2626;
+    --slot6: #db2777;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Syne', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Background mesh ─────────────────────────── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background:
+      radial-gradient(ellipse 60% 50% at 80% 10%, rgba(124,58,237,.15) 0%, transparent 60%),
+      radial-gradient(ellipse 40% 40% at 10% 80%, rgba(6,182,212,.1) 0%, transparent 55%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── Header ──────────────────────────────────── */
+  header {
+    position: relative; z-index: 10;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 20px 48px;
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(12px);
+  }
+  .logo { display: flex; align-items: center; gap: 12px; }
+  .logo-icon {
+    width: 38px; height: 38px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 10px;
+    display: grid; place-items: center;
+    font-size: 18px;
+  }
+  .logo-text { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; }
+  .logo-text span { color: var(--accent2); }
+  .badge {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px; color: var(--muted);
+    border: 1px solid var(--border);
+    padding: 4px 10px; border-radius: 20px;
+  }
+
+  /* ── Layout ──────────────────────────────────── */
+  .main {
+    position: relative; z-index: 1;
+    display: grid; grid-template-columns: 420px 1fr;
+    gap: 0; min-height: calc(100vh - 80px);
+  }
+
+  /* ── Sidebar ─────────────────────────────────── */
+  .sidebar {
+    border-right: 1px solid var(--border);
+    padding: 28px 24px;
+    overflow-y: auto;
+    display: flex; flex-direction: column; gap: 24px;
+  }
+
+  .section-title {
+    font-size: 11px; font-weight: 700; letter-spacing: 2px;
+    color: var(--muted); text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+
+  /* ── Cards ───────────────────────────────────── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px;
+  }
+
+  /* ── Influencer list ─────────────────────────── */
+  .inf-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 12px; margin-bottom: 8px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; cursor: pointer;
+    transition: border-color .2s, transform .15s;
+    position: relative;
+  }
+  .inf-item:hover { border-color: var(--accent); transform: translateX(3px); }
+  .inf-item.selected { border-color: var(--accent); background: rgba(124,58,237,.1); }
+
+  .inf-avatar {
+    width: 38px; height: 38px; border-radius: 50%;
+    display: grid; place-items: center;
+    font-weight: 800; font-size: 15px; flex-shrink: 0;
+    font-family: 'Space Mono', monospace;
+  }
+  .inf-meta { flex: 1; min-width: 0; }
+  .inf-name { font-weight: 700; font-size: 14px; }
+  .inf-brand {
+    font-size: 11px; color: var(--muted);
+    font-family: 'Space Mono', monospace;
+  }
+  .inf-followers {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px; color: var(--accent2);
+  }
+  .inf-del {
+    background: none; border: none; color: var(--muted);
+    cursor: pointer; font-size: 16px; line-height: 1;
+    padding: 2px 6px; border-radius: 4px;
+    transition: color .15s, background .15s;
+  }
+  .inf-del:hover { color: var(--danger); background: rgba(239,68,68,.1); }
+
+  /* ── Add form ─────────────────────────────────── */
+  .form-row {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 8px; margin-bottom: 8px;
+  }
+  .form-row.full { grid-template-columns: 1fr; }
+  input, select {
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--text); font-family: 'Space Mono', monospace;
+    font-size: 12px; padding: 9px 12px; border-radius: 8px;
+    width: 100%; outline: none;
+    transition: border-color .2s;
+  }
+  input::placeholder { color: var(--muted); }
+  input:focus, select:focus { border-color: var(--accent); }
+  select option { background: var(--card); }
+
+  .btn {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700; font-size: 13px;
+    padding: 10px 18px; border-radius: 9px;
+    border: none; cursor: pointer;
+    transition: all .2s; display: inline-flex;
+    align-items: center; gap: 6px;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), #6d28d9);
+    color: #fff;
+  }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(124,58,237,.4); }
+  .btn-secondary {
+    background: var(--surface); color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover { border-color: var(--accent2); }
+  .btn-success {
+    background: linear-gradient(135deg, var(--success), #059669);
+    color: #fff; width: 100%; justify-content: center;
+    padding: 13px; font-size: 15px;
+  }
+  .btn-success:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(16,185,129,.35); }
+  .btn-success:disabled { opacity: .5; cursor: not-allowed; transform: none; box-shadow: none; }
+
+  /* ── Conflict tags ───────────────────────────── */
+  .conflict-tag {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(239,68,68,.1); border: 1px solid rgba(239,68,68,.3);
+    color: #fca5a5; font-size: 11px; font-family: 'Space Mono', monospace;
+    padding: 4px 10px; border-radius: 20px; margin: 3px;
+    cursor: pointer;
+    transition: background .15s;
+  }
+  .conflict-tag:hover { background: rgba(239,68,68,.2); }
+  .conflict-tag .x { font-size: 14px; line-height: 1; }
+
+  /* ── Slot items ──────────────────────────────── */
+  .slot-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 9px 12px; margin-bottom: 6px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .slot-label { font-family: 'Space Mono', monospace; font-size: 13px; }
+  .slot-score {
+    font-size: 11px; color: var(--muted);
+    font-family: 'Space Mono', monospace;
+  }
+
+  /* ── Right panel ─────────────────────────────── */
+  .panel {
+    display: flex; flex-direction: column; gap: 0;
+    overflow: hidden;
+  }
+
+  .panel-tabs {
+    display: flex; border-bottom: 1px solid var(--border);
+    padding: 0 32px;
+  }
+  .tab {
+    font-weight: 700; font-size: 13px; letter-spacing: .3px;
+    padding: 18px 20px; border: none; background: none;
+    color: var(--muted); cursor: pointer;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px; transition: color .2s, border-color .2s;
+  }
+  .tab.active { color: var(--text); border-bottom-color: var(--accent); }
+
+  .panel-content {
+    flex: 1; overflow-y: auto; padding: 32px;
+  }
+
+  /* ── Graph canvas ────────────────────────────── */
+  #graphCanvas {
+    width: 100%; border-radius: 14px;
+    background: var(--card); border: 1px solid var(--border);
+    display: block;
+  }
+
+  /* ── Schedule grid ───────────────────────────── */
+  .schedule-grid {
+    display: grid; gap: 16px;
+  }
+  .slot-block {
+    border-radius: 14px; overflow: hidden;
+    border: 1px solid var(--border);
+    animation: slideUp .4s ease forwards;
+    opacity: 0; transform: translateY(16px);
+  }
+  @keyframes slideUp {
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .slot-header {
+    display: flex; align-items: center; gap: 14px;
+    padding: 14px 20px;
+  }
+  .slot-time {
+    font-family: 'Space Mono', monospace;
+    font-weight: 700; font-size: 16px;
+  }
+  .slot-count {
+    font-size: 11px; font-family: 'Space Mono', monospace;
+    background: rgba(255,255,255,.08);
+    padding: 3px 8px; border-radius: 10px;
+    margin-left: auto;
+  }
+  .slot-influencers {
+    padding: 4px 20px 16px;
+    display: flex; flex-wrap: wrap; gap: 8px;
+  }
+  .inf-chip {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 8px 14px;
+    font-size: 13px;
+    animation: fadeIn .3s ease;
+  }
+  @keyframes fadeIn { from { opacity: 0; scale: .95; } to { opacity: 1; scale: 1; } }
+  .inf-chip .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+  }
+
+  /* ── Steps trace ─────────────────────────────── */
+  .steps-list {
+    display: flex; flex-direction: column; gap: 6px;
+    max-height: 600px; overflow-y: auto;
+  }
+  .step-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 14px; border-radius: 8px;
+    font-family: 'Space Mono', monospace; font-size: 12px;
+    border: 1px solid transparent;
+    animation: fadeIn .2s ease;
+  }
+  .step-ASSIGN { background: rgba(16,185,129,.08); border-color: rgba(16,185,129,.2); color: #6ee7b7; }
+  .step-CONFLICT { background: rgba(239,68,68,.07); border-color: rgba(239,68,68,.18); color: #fca5a5; }
+  .step-BACKTRACK { background: rgba(245,158,11,.07); border-color: rgba(245,158,11,.18); color: #fcd34d; }
+  .step-SKIP_UNAVAILABLE { background: rgba(107,107,138,.07); border-color: rgba(107,107,138,.2); color: var(--muted); }
+  .step-icon { font-size: 14px; flex-shrink: 0; }
+
+  /* ── Status banner ───────────────────────────── */
+  .status-banner {
+    padding: 14px 20px; border-radius: 10px;
+    font-weight: 700; font-size: 14px;
+    display: flex; align-items: center; gap: 10px;
+    margin-bottom: 20px;
+  }
+  .status-success {
+    background: rgba(16,185,129,.1); border: 1px solid rgba(16,185,129,.3);
+    color: #6ee7b7;
+  }
+  .status-fail {
+    background: rgba(239,68,68,.1); border: 1px solid rgba(239,68,68,.3);
+    color: #fca5a5;
+  }
+
+  /* ── Stats row ───────────────────────────────── */
+  .stats-row {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+    margin-bottom: 24px;
+  }
+  .stat-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px; text-align: center;
+  }
+  .stat-num { font-size: 28px; font-weight: 800; font-family: 'Space Mono', monospace; }
+  .stat-label { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  /* ── Empty state ─────────────────────────────── */
+  .empty {
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 12px; padding: 80px 20px;
+    text-align: center; color: var(--muted);
+  }
+  .empty-icon { font-size: 48px; opacity: .3; }
+  .empty-title { font-size: 18px; font-weight: 700; color: var(--text); opacity: .5; }
+  .empty-sub { font-size: 13px; max-width: 300px; line-height: 1.6; }
+
+  /* ── Spinner ─────────────────────────────────── */
+  .spinner {
+    width: 20px; height: 20px;
+    border: 2px solid rgba(255,255,255,.2);
+    border-top-color: #fff; border-radius: 50%;
+    animation: spin .6s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Availability checkboxes ─────────────────── */
+  .avail-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .avail-pill {
+    padding: 5px 11px; border-radius: 20px;
+    font-size: 11px; font-family: 'Space Mono', monospace;
+    background: var(--surface); border: 1px solid var(--border);
+    cursor: pointer; user-select: none;
+    transition: all .15s;
+  }
+  .avail-pill.active {
+    background: rgba(124,58,237,.2); border-color: var(--accent);
+    color: #c4b5fd;
+  }
+
+  /* ── Scrollbar ───────────────────────────────── */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  .divider { border: none; border-top: 1px solid var(--border); margin: 4px 0; }
+
+  @media (max-width: 900px) {
+    .main { grid-template-columns: 1fr; }
+    .sidebar { border-right: none; border-bottom: 1px solid var(--border); }
+    header { padding: 16px 20px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">⚡</div>
+    <div class="logo-text">Influ<span>Sync</span></div>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center">
+    <div class="badge">Graph Coloring + Backtracking</div>
+  </div>
+</header>
+
+<div class="main">
+  <!-- ── SIDEBAR ─────────────────────────────── -->
+  <div class="sidebar">
+
+    <!-- Influencers -->
+    <div class="card">
+      <div class="section-title">Influencers</div>
+      <div id="influencerList"></div>
+
+      <div style="margin-top:14px">
+        <div class="form-row">
+          <input id="infName" placeholder="Name (e.g. Alex)" />
+          <input id="infBrand" placeholder="Brand (e.g. Nike)" />
+        </div>
+        <div class="form-row">
+          <input id="infFollowers" type="number" placeholder="Followers" />
+          <div></div>
+        </div>
+        <div style="margin-bottom:10px">
+          <div class="section-title" style="margin-bottom:6px">Availability (select slots)</div>
+          <div class="avail-grid" id="availPills"></div>
+        </div>
+        <button class="btn btn-primary" onclick="addInfluencer()">＋ Add Influencer</button>
+      </div>
+    </div>
+
+    <!-- Brand Conflicts -->
+    <div class="card">
+      <div class="section-title">Brand Conflicts</div>
+      <div id="conflictTags" style="margin-bottom:12px"></div>
+      <div class="form-row">
+        <input id="conflictA" placeholder="Brand A (e.g. Nike)" />
+        <input id="conflictB" placeholder="Brand B (e.g. Adidas)" />
+      </div>
+      <button class="btn btn-secondary" onclick="addConflict()" style="margin-top:4px">＋ Add Conflict</button>
+    </div>
+
+    <!-- Time Slots -->
+    <div class="card">
+      <div class="section-title">Time Slots</div>
+      <div id="slotList" style="margin-bottom:12px"></div>
+      <div class="form-row">
+        <input id="slotLabel" placeholder="Label (e.g. 8AM)" />
+        <input id="slotScore" type="number" placeholder="Engagement (1-10)" min="1" max="10"/>
+      </div>
+      <button class="btn btn-secondary" onclick="addSlot()" style="margin-top:4px">＋ Add Slot</button>
+    </div>
+
+    <!-- Run -->
+    <button class="btn btn-success" id="runBtn" onclick="runScheduler()">
+      <span id="runBtnContent">⚡ Generate Schedule</span>
+    </button>
+  </div>
+
+  <!-- ── RIGHT PANEL ────────────────────────── -->
+  <div class="panel">
+    <div class="panel-tabs">
+      <button class="tab active" onclick="switchTab('schedule',this)">Schedule</button>
+      <button class="tab" onclick="switchTab('graph',this)">Conflict Graph</button>
+      <button class="tab" onclick="switchTab('trace',this)">Algorithm Trace</button>
+    </div>
+
+    <div class="panel-content" id="panelContent">
+      <div class="empty">
+        <div class="empty-icon">📅</div>
+        <div class="empty-title">No Schedule Yet</div>
+        <div class="empty-sub">Add influencers, set brand conflicts, configure time slots, then hit Generate Schedule.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── State ─────────────────────────────────────────
+let influencers = [
+  { id: 'a', name: 'Aria', brand: 'Nike', followers: 850000, availability: [] },
+  { id: 'b', name: 'Ben',  brand: 'Adidas', followers: 620000, availability: [] },
+  { id: 'c', name: 'Cara', brand: 'Nike', followers: 430000, availability: [] },
+  { id: 'd', name: 'Dev',  brand: 'Puma', followers: 210000, availability: [] },
+];
+
+let brandConflicts = [
+  ['Nike', 'Adidas'],
+  ['Nike', 'Puma'],
+];
+
+let slots = [
+  { label: '10 AM', engagementScore: 7 },
+  { label: '2 PM',  engagementScore: 9 },
+  { label: '6 PM',  engagementScore: 10 },
+];
+
+let lastResult = null;
+let currentTab = 'schedule';
+let selectedAvail = new Set();
+
+const SLOT_COLORS = ['#7c3aed','#0891b2','#d97706','#059669','#dc2626','#db2777'];
+const avatarColors = ['#7c3aed','#0891b2','#d97706','#059669','#dc2626','#db2777','#7c3aed'];
+
+// ── Helpers ───────────────────────────────────────
+function uid() { return Math.random().toString(36).slice(2,8); }
+function fmtFollowers(n) {
+  if (n >= 1e6) return (n/1e6).toFixed(1)+'M';
+  if (n >= 1e3) return (n/1e3).toFixed(0)+'K';
+  return String(n);
+}
+function slotColor(i) { return SLOT_COLORS[i % SLOT_COLORS.length]; }
+function brandColor(brand) {
+  let h = 0; for (const c of brand) h = c.charCodeAt(0) + h * 31;
+  return SLOT_COLORS[Math.abs(h) % SLOT_COLORS.length];
+}
+function avatarInitials(name) { return name.slice(0,2).toUpperCase(); }
+
+// ── Render sidebar ────────────────────────────────
+function renderInfluencers() {
+  const el = document.getElementById('influencerList');
+  if (!influencers.length) {
+    el.innerHTML = '<div style="color:var(--muted);font-size:12px;padding:8px 0">No influencers added.</div>';
+    return;
+  }
+  el.innerHTML = influencers.map((inf, i) => `
+    <div class="inf-item" id="inf-${inf.id}">
+      <div class="inf-avatar" style="background:${brandColor(inf.brand)}22;color:${brandColor(inf.brand)};border:1.5px solid ${brandColor(inf.brand)}44">${avatarInitials(inf.name)}</div>
+      <div class="inf-meta">
+        <div class="inf-name">${inf.name}</div>
+        <div class="inf-brand">${inf.brand}</div>
+      </div>
+      <div class="inf-followers">${fmtFollowers(inf.followers || 0)}</div>
+      <button class="inf-del" onclick="removeInfluencer('${inf.id}')">×</button>
+    </div>
+  `).join('');
+}
+
+function renderConflicts() {
+  const el = document.getElementById('conflictTags');
+  if (!brandConflicts.length) {
+    el.innerHTML = '<div style="color:var(--muted);font-size:12px">No conflicts defined.</div>';
+    return;
+  }
+  el.innerHTML = brandConflicts.map((c, i) => `
+    <span class="conflict-tag" onclick="removeConflict(${i})">
+      ⚔️ ${c[0]} ↔ ${c[1]}
+      <span class="x">×</span>
+    </span>
+  `).join('');
+}
+
+function renderSlots() {
+  const el = document.getElementById('slotList');
+  if (!slots.length) {
+    el.innerHTML = '<div style="color:var(--muted);font-size:12px">No slots added.</div>';
+    return;
+  }
+  el.innerHTML = slots.map((s, i) => `
+    <div class="slot-item">
+      <div class="slot-label" style="color:${slotColor(i)}">${s.label}</div>
+      <div class="slot-score">⚡ ${s.engagementScore}/10</div>
+      <button class="inf-del" onclick="removeSlot(${i})">×</button>
+    </div>
+  `).join('');
+  renderAvailPills();
+}
+
+function renderAvailPills() {
+  const el = document.getElementById('availPills');
+  el.innerHTML = slots.map((s, i) => `
+    <div class="avail-pill ${selectedAvail.has(s.label) ? 'active' : ''}"
+         onclick="toggleAvail('${s.label}')" style="${selectedAvail.has(s.label) ? '' : ''}">
+      ${s.label}
+    </div>
+  `).join('');
+}
+
+function toggleAvail(label) {
+  if (selectedAvail.has(label)) selectedAvail.delete(label);
+  else selectedAvail.add(label);
+  renderAvailPills();
+}
+
+// ── CRUD ──────────────────────────────────────────
+function addInfluencer() {
+  const name = document.getElementById('infName').value.trim();
+  const brand = document.getElementById('infBrand').value.trim();
+  const followers = parseInt(document.getElementById('infFollowers').value) || 0;
+  if (!name || !brand) return shake('infName');
+  influencers.push({ id: uid(), name, brand, followers, availability: [...selectedAvail] });
+  document.getElementById('infName').value = '';
+  document.getElementById('infBrand').value = '';
+  document.getElementById('infFollowers').value = '';
+  selectedAvail.clear();
+  renderInfluencers();
+  renderAvailPills();
+}
+
+function removeInfluencer(id) {
+  influencers = influencers.filter(i => i.id !== id);
+  renderInfluencers();
+}
+
+function addConflict() {
+  const a = document.getElementById('conflictA').value.trim();
+  const b = document.getElementById('conflictB').value.trim();
+  if (!a || !b || a === b) return shake('conflictA');
+  const dup = brandConflicts.some(c => (c[0]===a&&c[1]===b)||(c[0]===b&&c[1]===a));
+  if (!dup) brandConflicts.push([a, b]);
+  document.getElementById('conflictA').value = '';
+  document.getElementById('conflictB').value = '';
+  renderConflicts();
+}
+
+function removeConflict(i) {
+  brandConflicts.splice(i, 1);
+  renderConflicts();
+}
+
+function addSlot() {
+  const label = document.getElementById('slotLabel').value.trim();
+  const score = parseInt(document.getElementById('slotScore').value) || 5;
+  if (!label) return shake('slotLabel');
+  if (!slots.find(s => s.label === label)) slots.push({ label, engagementScore: Math.min(10, Math.max(1, score)) });
+  document.getElementById('slotLabel').value = '';
+  document.getElementById('slotScore').value = '';
+  renderSlots();
+}
+
+function removeSlot(i) {
+  slots.splice(i, 1);
+  renderSlots();
+}
+
+function shake(id) {
+  const el = document.getElementById(id);
+  el.style.borderColor = 'var(--danger)';
+  setTimeout(() => el.style.borderColor = '', 1000);
+}
+
+// ── Tab switching ─────────────────────────────────
+function switchTab(tab, btn) {
+  currentTab = tab;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  if (lastResult) renderCurrentTab();
+}
+
+function renderCurrentTab() {
+  if (currentTab === 'schedule') renderScheduleTab(lastResult);
+  else if (currentTab === 'graph') renderGraphTab(lastResult);
+  else renderTraceTab(lastResult);
+}
+
+// ── Run scheduler ─────────────────────────────────
+async function runScheduler() {
+  if (!influencers.length || !slots.length) return;
+
+  const btn = document.getElementById('runBtn');
+  btn.disabled = true;
+  document.getElementById('runBtnContent').innerHTML = '<div class="spinner"></div> Running...';
+
+  const payload = { influencers, brandConflicts, slots };
+
+  try {
+    const res = await fetch('http://localhost:3001/api/schedule', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    lastResult = await res.json();
+  } catch (e) {
+    // Fallback: run algorithm client-side
+    lastResult = runClientSide(influencers, brandConflicts, slots);
+  }
+
+  btn.disabled = false;
+  document.getElementById('runBtnContent').innerHTML = '⚡ Generate Schedule';
+  renderCurrentTab();
+}
+
+// ── Client-side fallback algorithm ───────────────
+function runClientSide(influencers, brandConflicts, slots) {
+  const sorted = [...influencers].sort((a,b) => (b.followers||0)-(a.followers||0));
+
+  function buildGraph(infs, conflicts) {
+    const g = {};
+    infs.forEach(i => g[i.id] = new Set());
+    for (let i = 0; i < infs.length; i++)
+      for (let j = i+1; j < infs.length; j++) {
+        const a = infs[i], b = infs[j];
+        const clash = conflicts.some(([x,y]) => (x===a.brand&&y===b.brand)||(y===a.brand&&x===b.brand));
+        if (clash) { g[a.id].add(b.id); g[b.id].add(a.id); }
+      }
+    return g;
+  }
+
+  const graph = buildGraph(sorted, brandConflicts);
+  const assignment = {};
+  const steps = [];
+
+  function isSafe(inf, slot) {
+    for (const nId of graph[inf.id]) if (assignment[nId]===slot) return false;
+    return true;
+  }
+  function isAvail(inf, slot) {
+    if (!inf.availability || !inf.availability.length) return true;
+    return inf.availability.includes(slot);
+  }
+  function bt(idx) {
+    if (idx === sorted.length) return true;
+    const inf = sorted[idx];
+    const ordered = [...slots].sort((a,b) => (b.engagementScore||1)-(a.engagementScore||1));
+    for (const sl of ordered) {
+      const avail = isAvail(inf, sl.label);
+      const safe = isSafe(inf, sl.label);
+      steps.push({ influencer: inf.name, slot: sl.label, brand: inf.brand,
+        action: !avail ? 'SKIP_UNAVAILABLE' : !safe ? 'CONFLICT' : 'ASSIGN' });
+      if (avail && safe) {
+        assignment[inf.id] = sl.label;
+        if (bt(idx+1)) return true;
+        steps.push({ influencer: inf.name, slot: sl.label, brand: inf.brand, action: 'BACKTRACK' });
+        delete assignment[inf.id];
+      }
+    }
+    return false;
+  }
+
+  const success = bt(0);
+  const schedule = {};
+  slots.forEach(s => schedule[s.label] = []);
+  if (success) sorted.forEach(inf => {
+    const slot = assignment[inf.id];
+    if (slot) schedule[slot].push({ id: inf.id, name: inf.name, brand: inf.brand, followers: inf.followers });
+  });
+
+  const edges = [];
+  sorted.forEach(a => {
+    graph[a.id].forEach(bId => { if (a.id < bId) edges.push([a.id, bId]); });
+  });
+
+  return { success, schedule, steps, assignment, edges, graph: sorted.map(i => ({ ...i, conflicts: [...graph[i.id]] })) };
+}
+
+// ── Schedule tab ──────────────────────────────────
+function renderScheduleTab(result) {
+  const { success, schedule, steps } = result;
+  const totalInf = Object.values(schedule).flat().length;
+  const slotsFilled = Object.values(schedule).filter(s => s.length > 0).length;
+  const assigns = steps.filter(s => s.action === 'ASSIGN').length;
+  const backtracks = steps.filter(s => s.action === 'BACKTRACK').length;
+
+  let html = `
+    <div class="status-banner ${success ? 'status-success' : 'status-fail'}">
+      ${success ? '✅ Schedule generated successfully — no brand conflicts!' : '❌ Could not find conflict-free schedule with these constraints.'}
+    </div>
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-num" style="color:var(--accent)">${totalInf}</div>
+        <div class="stat-label">Influencers Scheduled</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" style="color:var(--accent2)">${slotsFilled}</div>
+        <div class="stat-label">Slots Used</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" style="color:var(--accent3)">${backtracks}</div>
+        <div class="stat-label">Backtracks</div>
+      </div>
+    </div>
+    <div class="schedule-grid">
+  `;
+
+  slots.forEach((sl, i) => {
+    const infs = schedule[sl.label] || [];
+    const color = slotColor(i);
+    html += `
+      <div class="slot-block" style="border-color:${color}33;animation-delay:${i*0.08}s">
+        <div class="slot-header" style="background:${color}18">
+          <div style="width:10px;height:10px;background:${color};border-radius:50%"></div>
+          <div class="slot-time" style="color:${color}">${sl.label}</div>
+          <div style="font-size:12px;color:var(--muted)">⚡ ${sl.engagementScore}/10 engagement</div>
+          <div class="slot-count">${infs.length} post${infs.length!==1?'s':''}</div>
+        </div>
+        <div class="slot-influencers">
+          ${infs.length ? infs.map(inf => `
+            <div class="inf-chip">
+              <div class="dot" style="background:${brandColor(inf.brand)}"></div>
+              <strong>${inf.name}</strong>
+              <span style="color:var(--muted);font-size:11px;font-family:'Space Mono',monospace">${inf.brand}</span>
+              <span style="color:var(--accent2);font-size:11px;font-family:'Space Mono',monospace">${fmtFollowers(inf.followers||0)}</span>
+            </div>
+          `).join('') : '<span style="color:var(--muted);font-size:12px;font-family:\'Space Mono\',monospace">— no posts scheduled —</span>'}
+        </div>
+      </div>
+    `;
+  });
+  html += '</div>';
+  document.getElementById('panelContent').innerHTML = html;
+}
+
+// ── Graph tab ─────────────────────────────────────
+function renderGraphTab(result) {
+  const { graph: nodes, edges, assignment } = result;
+  const content = document.getElementById('panelContent');
+  content.innerHTML = `
+    <div style="margin-bottom:16px">
+      <div class="section-title">Conflict Graph — Nodes = Influencers, Edges = Brand Conflicts, Colors = Assigned Slots</div>
+    </div>
+    <canvas id="graphCanvas" height="460"></canvas>
+  `;
+
+  const canvas = document.getElementById('graphCanvas');
+  canvas.width = canvas.offsetWidth * window.devicePixelRatio || 800;
+  canvas.height = 460 * (window.devicePixelRatio || 1);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(window.devicePixelRatio || 1, window.devicePixelRatio || 1);
+  const W = canvas.offsetWidth || 800, H = 460;
+
+  // Position nodes in a circle
+  const n = nodes.length;
+  const cx = W/2, cy = H/2, r = Math.min(W, H)*0.36;
+  const pos = {};
+  nodes.forEach((node, i) => {
+    const angle = (2 * Math.PI * i / n) - Math.PI/2;
+    pos[node.id] = {
+      x: cx + r * Math.cos(angle),
+      y: cy + r * Math.sin(angle),
+    };
+  });
+
+  // Slot color map
+  const slotColorMap = {};
+  slots.forEach((s, i) => slotColorMap[s.label] = slotColor(i));
+
+  // Draw edges
+  edges.forEach(([aId, bId]) => {
+    const a = pos[aId], b = pos[bId];
+    if (!a || !b) return;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.strokeStyle = 'rgba(239,68,68,0.35)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  });
+
+  // Draw nodes
+  nodes.forEach(node => {
+    const { x, y } = pos[node.id];
+    const slot = assignment ? assignment[node.id] : null;
+    const color = slot ? (slotColorMap[slot] || '#888') : '#444';
+
+    // Glow
+    ctx.save();
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 20;
+    ctx.beginPath();
+    ctx.arc(x, y, 28, 0, Math.PI*2);
+    ctx.fillStyle = color + '33';
+    ctx.fill();
+    ctx.restore();
+
+    // Circle
+    ctx.beginPath();
+    ctx.arc(x, y, 26, 0, Math.PI*2);
+    ctx.fillStyle = color + '22';
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // Initials
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 14px Syne, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(avatarInitials(node.name), x, y);
+
+    // Name label
+    ctx.fillStyle = '#e8e8f0';
+    ctx.font = '12px Syne, sans-serif';
+    ctx.fillText(node.name, x, y + 42);
+
+    // Slot badge
+    if (slot) {
+      ctx.fillStyle = color;
+      ctx.font = 'bold 10px Space Mono, monospace';
+      ctx.fillText(slot, x, y + 56);
+    }
+    // Brand
+    ctx.fillStyle = '#6b6b8a';
+    ctx.font = '10px Space Mono, monospace';
+    ctx.fillText(node.brand, x, y + 68);
+  });
+
+  // Legend
+  const assignedSlots = [...new Set(Object.values(assignment||{}))];
+  let lx = 16, ly = H - 28;
+  assignedSlots.forEach((sl, i) => {
+    ctx.fillStyle = slotColorMap[sl] || '#888';
+    ctx.fillRect(lx, ly - 8, 12, 12);
+    ctx.fillStyle = '#e8e8f0';
+    ctx.font = '11px Space Mono, monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText(sl, lx + 16, ly);
+    lx += ctx.measureText(sl).width + 50;
+  });
+}
+
+// ── Trace tab ─────────────────────────────────────
+function renderTraceTab(result) {
+  const { steps } = result;
+  const icons = { ASSIGN:'✅', CONFLICT:'❌', BACKTRACK:'↩️', SKIP_UNAVAILABLE:'⏭️' };
+  const labels = { ASSIGN:'Assigned', CONFLICT:'Conflict detected', BACKTRACK:'Backtracking', SKIP_UNAVAILABLE:'Unavailable' };
+
+  document.getElementById('panelContent').innerHTML = `
+    <div style="margin-bottom:16px">
+      <div class="section-title">Backtracking Algorithm Trace — ${steps.length} steps</div>
+    </div>
+    <div class="steps-list">
+      ${steps.map((s, i) => `
+        <div class="step-item step-${s.action}" style="animation-delay:${Math.min(i,40)*0.02}s">
+          <span class="step-icon">${icons[s.action]||'•'}</span>
+          <span style="color:var(--text);font-weight:700">${s.influencer}</span>
+          <span style="color:var(--muted)">[${s.brand}]</span>
+          <span>→</span>
+          <span>${s.slot}</span>
+          <span style="margin-left:auto;opacity:.7">${labels[s.action]}</span>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+// ── Init ──────────────────────────────────────────
+renderInfluencers();
+renderConflicts();
+renderSlots();
+</script>
+</body>
+</html>
